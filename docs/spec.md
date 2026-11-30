@@ -249,4 +249,4 @@ A companion course: master.dev's "Kubernetes: Production-Grade Container Orchest
 4. **Terraform.** Settled at slice 6: not used. AWS CDK in Python builds the demo window (ADR 0014).
 5. **The payer protocol.** Settled at slice 2: simplified JSON (ADR 0009, docs/mock-payer.md).
 6. **Synthetic members.** Settled at slice 1: they come from `synthetic-cohort`, pinned by tag (ADR 0008).
-7. **Case-study angle.** How much comparison to past professional work is safe? Public patterns only, no employer names. Decide in slice 7.
+7. **Case-study angle.** Settled at slice 7: public sources only. The [case study](case-study.md) compares with what public eligibility API documentation describes, with no employer names and no details from past work.
