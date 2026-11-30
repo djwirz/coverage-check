@@ -22,7 +22,9 @@ GRAFANA = "http://127.0.0.1:13000"
 JAEGER = "http://127.0.0.1:26686"
 OUT = Path(".cache/captures")
 FRAMES = 40
-MARGIN = 30  # seconds shown before and after the run
+LEAD = 5  # seconds shown before the run: more would show the batches that came before it
+TAIL = 30  # and after it
+FIRST_FRAME = 90  # seconds of the run already on screen when the GIF starts
 GIF_WIDTH = 1000
 # Panels that are rightly empty after a healthy run.
 MAY_BE_EMPTY = {"Alerts firing"}
@@ -42,9 +44,9 @@ def wait_for_port(page: Page, url: str) -> None:
 
 
 def trace(page: Page) -> None:
-    found = retried_trace(JAEGER)
+    found = retried_trace(JAEGER, visibly=True)
     if found is None:
-        sys.exit("Jaeger holds no trace of a retried check.")
+        sys.exit("Jaeger holds no trace of a check that failed at the payer and then succeeded.")
     trace_id, names = found
     if not re.fullmatch(r"[0-9a-f]{32}", trace_id):
         trace_id = base64.b64decode(trace_id).hex()
@@ -66,7 +68,7 @@ def show_dashboard(page: Page, start: float, end: float) -> None:
 
 
 def dashboard(page: Page, start: float, end: float) -> None:
-    start, end = start - MARGIN, end + MARGIN
+    start, end = start - LEAD, end + TAIL
     # The last scrapes of the run have to be in before it is drawn.
     time.sleep(max(0.0, end - time.time()))
     wait_for_port(page, f"{GRAFANA}/api/health")
@@ -85,14 +87,15 @@ def dashboard(page: Page, start: float, end: float) -> None:
     if empty:
         sys.exit(f"Panels with no data: {', '.join(empty)}")
 
-    # The GIF is the top of the dashboard: rate, in flight and checks by state. A window as
-    # wide as the run slides forward, as a live dashboard does.
-    page.set_viewport_size({"width": 1400, "height": 720})
-    width = end - start
+    # The GIF is the top of the dashboard: rate, in flight and checks by state. It always
+    # starts where the run does, and reaches further each frame. Narrower than the still, so
+    # the labels survive being scaled down.
+    page.set_viewport_size({"width": 1100, "height": 750})
+    first = min(FIRST_FRAME, end - start)
     frames = []
-    for number in range(1, FRAMES + 1):
-        to = start + width * number / FRAMES
-        show_dashboard(page, to - width, to)
+    for number in range(FRAMES):
+        to = start + first + (end - start - first) * number / (FRAMES - 1)
+        show_dashboard(page, start, to)
         frame = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
         height = round(frame.height * GIF_WIDTH / frame.width)
         small = frame.resize((GIF_WIDTH, height), Image.Resampling.LANCZOS)

@@ -49,8 +49,30 @@ def problems(prometheus: str) -> list[str]:
     return found
 
 
-def retried_trace(jaeger: str) -> tuple[str, list[str]] | None:
-    """The id and span names of one check that took a second attempt, from submit on."""
+def status_of(span: dict[str, Any]) -> int | None:
+    for attribute in span.get("attributes", []):
+        if attribute["key"] == "http.response.status_code":
+            return int(attribute["value"]["intValue"])
+    return None
+
+
+def failed_then_answered(spans: list[dict[str, Any]]) -> bool:
+    """The payer refused or failed the first call, visibly, and a later one succeeded."""
+    calls = sorted(
+        (s for s in spans if s["name"] == "payer.call"), key=lambda s: int(s["startTimeUnixNano"])
+    )
+    if len(calls) < 2:
+        return False
+    first, last = status_of(calls[0]), status_of(calls[-1])
+    return first is not None and first >= 400 and last == 200
+
+
+def retried_trace(jaeger: str, visibly: bool = False) -> tuple[str, list[str]] | None:
+    """The id and span names of one check that took a second attempt, from submit on.
+
+    A reply can be retried although its status was 200 (malformed, say). With visibly, only a
+    trace whose own statuses show why: a failed call, then a good one.
+    """
     now = datetime.now(UTC)
     query = urlencode(
         {
@@ -58,19 +80,21 @@ def retried_trace(jaeger: str) -> tuple[str, list[str]] | None:
             "query.start_time_min": (now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "query.start_time_max": (now + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "query.attributes": json.dumps({"attempt.number": "2"}),
-            "query.search_depth": 20,
+            "query.search_depth": 100 if visibly else 20,
         }
     )
-    traces: dict[str, list[str]] = defaultdict(list)
+    traces: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for resource in get(f"{jaeger}/api/v3/traces?{query}")["result"].get("resourceSpans", []):
         for scope in resource["scopeSpans"]:
             for span in scope["spans"]:
-                traces[span["traceId"]].append(span["name"])
-    for trace_id, names in traces.items():
+                traces[span["traceId"]].append(span)
+    for trace_id, spans in traces.items():
+        names = [span["name"] for span in spans]
         if (
             "check.submitted" in names
             and names.count("check.attempt") >= 2
             and names.count("payer.call") >= 2
+            and (not visibly or failed_then_answered(spans))
         ):
             return trace_id, sorted(names)
     return None
