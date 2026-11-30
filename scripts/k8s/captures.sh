@@ -17,10 +17,10 @@ fi
 [ "$TARGET" = kind ] || { echo "Captures are for the kind cluster only." >&2; exit 1; }
 require_our_cluster
 
-k port-forward service/grafana 13000:3000 >/dev/null &
-grafana=$!
-k port-forward service/jaeger 26686:16686 >/dev/null &
-jaeger=$!
+forward_in_background service/grafana 13000:3000
+grafana=$FORWARD_PID
+forward_in_background service/jaeger 26686:16686
+jaeger=$FORWARD_PID
 trap 'kill "$grafana" "$jaeger" 2>/dev/null || true' EXIT
 
 mkdir -p .cache/captures
