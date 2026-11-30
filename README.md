@@ -64,7 +64,6 @@ make down
 | `postgres` (1) | the queue and results, on its own volume |
 | `mock-payer` (1) | the payer and its request log, on its own volume |
 | `migrate` | a job that creates the schema |
-
 | `metrics` (1) | the database's numbers, for Prometheus |
 | `prometheus`, `grafana` | metrics, alerts and the dashboard |
 | `otel-collector`, `jaeger` | one trace for each check |
