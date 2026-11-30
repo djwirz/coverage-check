@@ -2,11 +2,41 @@
 
 Checks insurance coverage in bulk against a payer API that's slow, rate-limited and often fails. Every worker shares one rate limit, so the payer's limit is never exceeded, and every patient ends in exactly one honest state: covered, not covered, or an exception a person can work through. Results are FHIR R4. It runs on Kubernetes and keeps those promises while its pods are killed and scaled mid-batch.
 
-**Status:** early. Slices 1 to 6 of [the plan](docs/spec.md#11-proposed-slice-plan-one-pr-each-after-this-spec) are built: batches go in, workers check them against a [mock payer](docs/mock-payer.md) that misbehaves on demand, and every check ends covered, not covered or as an exception, with a FHIR result. It runs on a local Kubernetes cluster and keeps its promises there while pods are killed ([below](#under-chaos)); still to come are the first measured run on AWS and a demo.
+**Status:** early. Slices 1 to 6 of [the plan](docs/spec.md#11-proposed-slice-plan-one-pr-each-after-this-spec) are built: batches go in, workers check them against a [mock payer](docs/mock-payer.md) that misbehaves on demand, and every check ends covered, not covered or as an exception, with a FHIR result. It runs on a local Kubernetes cluster and keeps its promises there while pods are killed ([below](#under-chaos)); still to come are the first measured run on AWS and the case study.
 
 On a laptop, 3,000 checks with two workers took about four minutes and passed every line of the invariant report. The pace is set by the limiter (16 a second against the payer's 20), and dips when hanging calls fill the in-flight cap. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/).
 
 **Data:** synthetic only. Members come from [synthetic-cohort](https://github.com/djwirz/synthetic-cohort). Some insurer names are real companies', from Synthea's built-in list; the people, member ids and coverage are made up. There is no real payer: this project will only call its own mock.
+
+![Animated dashboard during a chaos run: the payer's requests a second stay under its limit while checks move from queued to done or exception](docs/images/dashboard.gif)
+
+*3,000 checks under [chaos](#under-chaos), on a kind cluster in GitHub Actions. The request rate dips as things are broken and stays under the payer's limit. The gap is the Postgres pod being deleted. The totals are a little over 3,000 because they include a small batch run just before. [The whole dashboard after the run](docs/images/dashboard.png).*
+
+## How it works
+
+```mermaid
+flowchart LR
+    client([client]) -->|"POST /batches"| api["api (FastAPI)"]
+    api -->|batch and checks| db[("Postgres<br/>queue, results,<br/>shared limiter")]
+    workers["workers (any number)"] <-->|"claim with a token<br/>and an in-flight slot"| db
+    workers -->|"eligibility call,<br/>idempotency key"| payer["mock payer<br/>rate limited, unreliable"]
+    payer --> log[("request log:<br/>the evidence")]
+```
+
+The limit lives in Postgres, not in the workers, so adding or killing workers doesn't change what the payer can see.
+
+A check's life:
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: submitted
+    queued --> leased: claimed by a worker
+    leased --> done: covered or not covered
+    leased --> queued: retry, lease expired,<br/>or worker shutting down
+    leased --> exception: not worth retrying,<br/>or out of attempts
+    queued --> exception: out of attempts
+    exception --> queued: requeued by a person
+```
 
 ## Run it on Kubernetes
 
@@ -34,7 +64,6 @@ make down
 | `postgres` (1) | the queue and results, on its own volume |
 | `mock-payer` (1) | the payer and its request log, on its own volume |
 | `migrate` | a job that creates the schema |
-
 | `metrics` (1) | the database's numbers, for Prometheus |
 | `prometheus`, `grafana` | metrics, alerts and the dashboard |
 | `otel-collector`, `jaeger` | one trace for each check |
@@ -79,6 +108,10 @@ make traces
 ```
 
 Jaeger on <http://127.0.0.1:16686>: one trace per check, from submit through each claim, payer call and retry.
+
+![Jaeger trace of one check: submitted, a first attempt where the payer answers 503, then a second attempt where it answers 200](docs/images/trace.png)
+
+*One check on kind: the payer answers 503, and a second attempt some seconds later gets its answer.*
 
 ```bash
 make alerts
