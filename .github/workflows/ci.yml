@@ -90,7 +90,11 @@ jobs:
       # The demo window's overlay at least renders; nothing here has an AWS account.
       - run: ./scripts/k8s/render.sh cloud
       - run: make up OVERLAY=ci
-      - run: make e2e
+      # Piped, as the demo window pipes it to its log: something left running would hold
+      # the pipe open, and this step would never end.
+      - run: make e2e 2>&1 | cat
+        shell: bash # for pipefail, so a failure isn't hidden by the pipe
+        timeout-minutes: 20
       # A short run: the same disruptions as the full one in chaos.yml, on a smaller batch.
       - run: make chaos CHAOS_COUNT=1500
       # Last: it breaks things on purpose, the invariants included.

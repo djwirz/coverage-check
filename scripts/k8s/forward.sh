@@ -6,8 +6,8 @@ require_our_cluster
 case ${1:-} in
 dashboard)
   echo "Dashboard: http://127.0.0.1:3000   Alerts: http://127.0.0.1:9090/alerts"
-  k port-forward service/prometheus 9090:9090 >/dev/null &
-  trap 'kill %1 2>/dev/null || true' EXIT
+  forward_in_background service/prometheus 9090:9090
+  trap 'kill "$FORWARD_PID" 2>/dev/null || true' EXIT
   k port-forward service/grafana 3000:3000
   ;;
 traces)

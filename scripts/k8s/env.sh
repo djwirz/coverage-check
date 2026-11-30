@@ -40,6 +40,15 @@ k() {
   "$KUBECTL" --kubeconfig "$KUBECONFIG" --context "$CONTEXT" --namespace "$NAMESPACE" "$@"
 }
 
+# A port-forward in the background; FORWARD_PID is kubectl's own. Not `k port-forward ... &`:
+# that gives the pid of a shell around kubectl, so killing it leaves kubectl running, holding
+# the script's output open, and anything piping that output waits for ever.
+forward_in_background() { # service/name local:remote
+  "$KUBECTL" --kubeconfig "$KUBECONFIG" --context "$CONTEXT" --namespace "$NAMESPACE" \
+    port-forward "$@" >/dev/null &
+  FORWARD_PID=$!
+}
+
 cluster_exists() {
   "$KIND" get clusters 2>/dev/null | grep -qx "$CLUSTER"
 }
