@@ -2,7 +2,7 @@
 
 Checks insurance coverage in bulk against a payer API that's slow, rate-limited and often fails. Every worker shares one rate limit, so the payer's limit is never exceeded, and every patient ends in exactly one honest state: covered, not covered, or an exception a person can work through. Results are FHIR R4. It runs on Kubernetes and keeps those promises while its pods are killed and scaled mid-batch.
 
-**Status:** early. Slices 1 to 6 of [the plan](docs/spec.md#11-proposed-slice-plan-one-pr-each-after-this-spec) are built: batches go in, workers check them against a [mock payer](docs/mock-payer.md) that misbehaves on demand, and every check ends covered, not covered or as an exception, with a FHIR result. It runs on Kubernetes and keeps its promises while pods are killed, on a local cluster ([below](#under-chaos)) and on [AWS](#on-aws); still to come is the case study.
+**Status:** all seven slices of [the plan](docs/spec.md#11-proposed-slice-plan-one-pr-each-after-this-spec) are built: batches go in, workers check them against a [mock payer](docs/mock-payer.md) that misbehaves on demand, and every check ends covered, not covered or as an exception, with a FHIR result. It runs on Kubernetes and keeps its promises while pods are killed, on a local cluster ([below](#under-chaos)) and on [AWS](#on-aws); why it is built this way is in the [case study](docs/case-study.md).
 
 On a laptop, 3,000 checks with two workers took about four minutes and passed every line of the invariant report. The pace is set by the limiter (16 a second against the payer's 20), and dips when hanging calls fill the in-flight cap. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/).
 
@@ -88,6 +88,17 @@ Disturbs a running batch and checks the invariants (next section).
 | Under chaos | four and a half to five minutes | 12 to 13 | all six passed, every run |
 
 The most the payer saw in any second was 17 to 19, against its limit of 20, and never more than 8 requests in flight against 10. No check was lost, none finished twice and none was billed twice.
+
+The invariant report, here from one chaos run on [EKS](#on-aws):
+
+```text
+PASS  invariant 1: peak 19 requests in a second (limit 20), peak 8 in flight (cap 10), 0 refused for being over
+PASS  invariant 2: 3000 of 3000 checks final (2311 done, 689 exceptions), 0 without a result
+PASS  invariant 3: 0 queued, 0 leased
+PASS  invariant 4: 2999 keys billed, 0 billed more than once
+PASS  invariant 5: 0 checks over 6 attempts, 0 exceptions without a reason
+PASS  invariant 6: 0 results that are not valid
+```
 
 **Against what the limit allows:** the limiter is set to 16 a second, below the payer's 20, to leave room for network jitter. An undisturbed batch took roughly a sixth to a fifth longer than 16 a second would. The likely reasons are calls that hang filling the in-flight cap, and the batch waiting on the last of them; an earlier run on a laptop showed both, but these runs weren't broken down.
 
