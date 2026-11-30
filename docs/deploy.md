@@ -30,7 +30,7 @@ Signed in as an admin (`aws login --profile token-keeper`), from the repo's root
 gh workflow run demo-window.yml --ref main
 ```
 
-Approve it on the run's page. It creates the cluster, deploys, runs the end-to-end checks and three chaos runs of 3,000 checks, writes the payer's peaks to the run's summary, destroys everything and checks that nothing is left. Expect around an hour and a half.
+Approve it on the run's page. It creates the cluster, deploys, runs the end-to-end checks and three chaos runs of 3,000 checks, writes the payer's peaks to the run's summary, destroys everything and checks that nothing is left. Expect a little under an hour, about a quarter of it creating the cluster and another quarter destroying it.
 
 **Watch the last two steps.** "Is anything left?" must be green.
 

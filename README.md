@@ -2,7 +2,7 @@
 
 Checks insurance coverage in bulk against a payer API that's slow, rate-limited and often fails. Every worker shares one rate limit, so the payer's limit is never exceeded, and every patient ends in exactly one honest state: covered, not covered, or an exception a person can work through. Results are FHIR R4. It runs on Kubernetes and keeps those promises while its pods are killed and scaled mid-batch.
 
-**Status:** early. Slices 1 to 6 of [the plan](docs/spec.md#11-proposed-slice-plan-one-pr-each-after-this-spec) are built: batches go in, workers check them against a [mock payer](docs/mock-payer.md) that misbehaves on demand, and every check ends covered, not covered or as an exception, with a FHIR result. It runs on a local Kubernetes cluster and keeps its promises there while pods are killed ([below](#under-chaos)); still to come are the first measured run on AWS and the case study.
+**Status:** early. Slices 1 to 6 of [the plan](docs/spec.md#11-proposed-slice-plan-one-pr-each-after-this-spec) are built: batches go in, workers check them against a [mock payer](docs/mock-payer.md) that misbehaves on demand, and every check ends covered, not covered or as an exception, with a FHIR result. It runs on Kubernetes and keeps its promises while pods are killed, on a local cluster ([below](#under-chaos)) and on [AWS](#on-aws); still to come is the case study.
 
 On a laptop, 3,000 checks with two workers took about four minutes and passed every line of the invariant report. The pace is set by the limiter (16 a second against the payer's 20), and dips when hanging calls fill the in-flight cap. Design: [docs/spec.md](docs/spec.md) and [docs/adr/](docs/adr/).
 
@@ -91,7 +91,7 @@ The most the payer saw in any second was 17 to 19, against its limit of 20, and 
 
 **Against what the limit allows:** the limiter is set to 16 a second, below the payer's 20, to leave room for network jitter. An undisturbed batch took roughly a sixth to a fifth longer than 16 a second would. The likely reasons are calls that hang filling the in-flight cap, and the batch waiting on the last of them; an earlier run on a laptop showed both, but these runs weren't broken down.
 
-**The margin is thinner than it looks.** The limiter never lets more than 18 requests start in a second, yet the payer has seen 19: requests that set off apart can arrive closer together. On a network with more delay than one machine's, the setting would need to come down.
+**The margin is thinner than it looks.** The limiter never lets more than 18 requests start in a second, yet the payer has seen 19: requests that set off apart can arrive closer together. A network with more delay could need a lower setting; on [EKS](#on-aws) the payer saw no more than 19 either.
 
 These are shared CI machines and a mock payer whose failure rates are our own choice, so read the figures as the shape, not a benchmark.
 
@@ -119,9 +119,20 @@ make alerts
 
 Fires each of the five alerts once, on purpose, and puts everything back. What each means and what to do: [docs/runbook.md](docs/runbook.md). Where the numbers come from: [ADR 0013](docs/adr/0013-where-telemetry-comes-from.md).
 
-## On AWS, briefly
+## On AWS
 
-A demo window creates an EKS cluster, runs the same checks and chaos on it, and destroys it ([ADR 0014](docs/adr/0014-deploy-as-a-demo-window-on-eks.md), [docs/deploy.md](docs/deploy.md)). It hasn't been run yet, so there are no figures from AWS.
+A demo window creates an EKS cluster with two nodes, runs the same checks and chaos on it, and destroys it ([ADR 0014](docs/adr/0014-deploy-as-a-demo-window-on-eks.md), [docs/deploy.md](docs/deploy.md)). Nothing is left running between windows.
+
+**Measured on EKS** on 2026-11-30, 3,000 checks a run: two undisturbed batches and three under chaos, from [one window that ran through](https://github.com/djwirz/coverage-check/actions/runs/46435195796) and [an earlier one](https://github.com/djwirz/coverage-check/actions/runs/46418032231) that got through its first batch.
+
+| | Time | Payer requests a second | Invariants |
+|---|---|---|---|
+| Undisturbed | about four minutes | 13 to 14 | all six passed, both runs |
+| Under chaos | a little over five minutes | about 11 | all six passed, every run |
+
+The payer saw at most 18 or 19 requests in a second against its limit of 20, and at most 8 in flight against 10. So the limiter's margin held, and is as thin as on kind. Chaos ran somewhat slower here than in GitHub Actions; why hasn't been looked into.
+
+This is a handful of runs on one afternoon against a mock payer, and where the pods landed wasn't recorded, so it doesn't measure what delay between machines does to the margin.
 
 ## Run it with Compose
 
