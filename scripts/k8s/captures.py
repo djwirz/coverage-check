@@ -50,6 +50,9 @@ def trace(page: Page) -> None:
     trace_id, names = found
     if not re.fullmatch(r"[0-9a-f]{32}", trace_id):
         trace_id = base64.b64decode(trace_id).hex()
+    # Jaeger's name column is a share of the width: any narrower cuts off the status codes,
+    # which are the point of the picture. The height is just the seven spans.
+    page.set_viewport_size({"width": 1600, "height": 480})
     wait_for_port(page, f"{JAEGER}/trace/{trace_id}")
     expect(page.get_by_text("check.attempt").first).to_be_visible(timeout=30_000)
     page.wait_for_load_state("networkidle")
