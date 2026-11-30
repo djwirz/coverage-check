@@ -49,8 +49,8 @@ def problems(prometheus: str) -> list[str]:
     return found
 
 
-def retried_trace(jaeger: str) -> list[str] | None:
-    """The span names of one check that took a second attempt, from submit on."""
+def retried_trace(jaeger: str) -> tuple[str, list[str]] | None:
+    """The id and span names of one check that took a second attempt, from submit on."""
     now = datetime.now(UTC)
     query = urlencode(
         {
@@ -66,13 +66,13 @@ def retried_trace(jaeger: str) -> list[str] | None:
         for scope in resource["scopeSpans"]:
             for span in scope["spans"]:
                 traces[span["traceId"]].append(span["name"])
-    for names in traces.values():
+    for trace_id, names in traces.items():
         if (
             "check.submitted" in names
             and names.count("check.attempt") >= 2
             and names.count("payer.call") >= 2
         ):
-            return sorted(names)
+            return trace_id, sorted(names)
     return None
 
 
@@ -93,7 +93,7 @@ def main(prometheus: str, jaeger: str) -> None:
             sys.exit("\n".join(found))
         time.sleep(5)
     print("targets up, every dashboard query has data, no alert firing")
-    print(f"one retried check's trace: {', '.join(trace or [])}")
+    print(f"one retried check's trace: {', '.join(trace[1] if trace else [])}")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,32 @@ On a laptop, 3,000 checks with two workers took about four minutes and passed ev
 
 **Data:** synthetic only. Members come from [synthetic-cohort](https://github.com/djwirz/synthetic-cohort). Some insurer names are real companies', from Synthea's built-in list; the people, member ids and coverage are made up. There is no real payer: this project will only call its own mock.
 
+## How it works
+
+```mermaid
+flowchart LR
+    client([client]) -->|"POST /batches"| api["api (FastAPI)"]
+    api -->|batch and checks| db[("Postgres<br/>queue, results,<br/>shared limiter")]
+    workers["workers (any number)"] <-->|"claim with a token<br/>and an in-flight slot"| db
+    workers -->|"eligibility call,<br/>idempotency key"| payer["mock payer<br/>rate limited, unreliable"]
+    payer --> log[("request log:<br/>the evidence")]
+```
+
+The limit lives in Postgres, not in the workers, so adding or killing workers doesn't change what the payer can see.
+
+A check's life:
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: submitted
+    queued --> leased: claimed by a worker
+    leased --> done: covered or not covered
+    leased --> queued: retry, lease expired,<br/>or worker shutting down
+    leased --> exception: not worth retrying,<br/>or out of attempts
+    queued --> exception: out of attempts
+    exception --> queued: requeued by a person
+```
+
 ## Run it on Kubernetes
 
 Needs Docker, make, and **at least 8 GB of free disk**. kind and kubectl are fetched into `.cache/`, pinned and checksum-verified; your own kubectl and `~/.kube/config` are not touched.
