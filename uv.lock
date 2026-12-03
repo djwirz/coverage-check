@@ -287,7 +287,7 @@ requires-dist = [
     { name = "prometheus-client", specifier = ">=0.26.0" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
     { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "synthetic-cohort", git = "https://github.com/djwirz/synthetic-cohort?tag=v0.1.0" },
+    { name = "synthetic-cohort", git = "https://github.com/djwirz/synthetic-cohort?tag=v0.2.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
@@ -921,8 +921,8 @@ wheels = [
 
 [[package]]
 name = "synthetic-cohort"
-version = "0.1.0"
-source = { git = "https://github.com/djwirz/synthetic-cohort?tag=v0.1.0#f7d2dd33214ab46101d4eba0beba020163f73d34" }
+version = "0.2.0"
+source = { git = "https://github.com/djwirz/synthetic-cohort?tag=v0.2.0#d0664df55b8ca107b4be0d541751dd6654c70ee4" }
 
 [[package]]
 name = "testcontainers"

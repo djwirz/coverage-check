@@ -28,3 +28,6 @@ The data already exists, covers every state this project needs, and costs one de
 - Installing needs access to GitHub, including in CI and later in image builds.
 - Changing the people, states or payer names means a new tag in synthetic-cohort and a deliberate upgrade here.
 - The limiter belongs to the payer API this service calls (one account), not to the insurer name on a check (ADR 0005).
+
+## Update, 2026-12-03
+The decision stands: the pin is a tag, locked by commit in `uv.lock`. The tag moved from `v0.1.0` to `v0.2.0`, which FHIR over MCP already uses. Between the two tags, `members.json` is unchanged. The only data change is one hand-written, instruction-like medication text in one patient bundle (synthetic-cohort ADR 0004), with its hash in the manifest. This repo reads only the members and the manifest, not that bundle text.
