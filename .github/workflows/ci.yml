@@ -97,8 +97,8 @@ jobs:
         timeout-minutes: 20
       # A short run: the same disruptions as the full one in chaos.yml, on a smaller batch.
       - run: make chaos CHAOS_COUNT=1500
-      # Last: it breaks things on purpose, the invariants included.
-      - run: make alerts
+      # Firing every alert for real takes about nine minutes, so it has its own workflow
+      # (alerts.yml): when the alerts' inputs change, weekly, and on demand.
       - if: failure()
         run: make debug
       - if: always()
