@@ -4,6 +4,8 @@ name: Alerts
 # minutes of waiting for the alerts' own "for" times, so it isn't part of every CI run: it runs
 # when something that produces, reads or fires the alerts changes, once a week in case something
 # else drifted, and on demand. The rules' logic is tested on every PR by promtool (CI).
+# uv.lock is in the list because a library bump, Dependabot's or anyone's, is the usual way
+# the numbers the alerts read change under us.
 on:
   workflow_dispatch:
   schedule:
@@ -18,6 +20,7 @@ on:
       - src/coverage_check/metrics.py
       - src/coverage_check/mock_payer/**
       - Dockerfile
+      - uv.lock
 
 permissions:
   contents: read

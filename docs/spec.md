@@ -188,7 +188,7 @@ Who counts what, and where traces are kept: ADR 0013. What each alert means: [ru
   - Try to evict both API pods.
   - The invariant report must pass, and the run must show the disruption really happened.
 - **Full chaos run** (3,000 checks, three times): its own workflow, on demand and when the cluster files change.
-- **Alerts firing:** every alert fired once, on purpose, on kind. It waits for the alerts' own durations, about nine minutes, so it is its own workflow (`alerts.yml`): on demand, weekly, and on PRs that touch what produces, reads or fires the alerts. The rules' logic is tested on every PR with promtool. (Changed in December 2026: it first ran inside the kind job on every PR, which made CI about fifteen minutes.)
+- **Alerts firing:** every alert fired once, on purpose, on kind. It waits for the alerts' own durations, about nine minutes, so it is its own workflow (`alerts.yml`): on demand, weekly, and on PRs that touch what produces, reads or fires the alerts, or the locked dependencies. The rules' logic is tested on every PR with promtool. (Changed in December 2026: it first ran inside the kind job on every PR, which made CI about fifteen minutes.)
 - **CI on every PR:** ruff, mypy, unit, integration, contract, alert-rule tests, official FHIR validation, image builds, kind end to end with the short chaos run, and gitleaks.
 
 ### Local development
