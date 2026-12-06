@@ -38,6 +38,11 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+    ignore:
+      # The project is Python 3.12 (pyproject.toml, ADR 0007). Patch updates and new digests
+      # of the 3.12 image are welcome; a new minor version is a decision, not a bump.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   # compose.yaml
   - package-ecosystem: docker-compose
@@ -47,3 +52,8 @@ updates:
     groups:
       compose:
         patterns: ["*"]
+    ignore:
+      # Postgres 18 is also in deploy/, in the tests' Testcontainers and in the cluster's data
+      # volume. A major version moves them all together, by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
