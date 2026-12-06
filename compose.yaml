@@ -2,7 +2,7 @@
 name: coverage-check
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_USER: coverage_check
       POSTGRES_DB: coverage_check
