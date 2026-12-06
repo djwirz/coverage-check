@@ -1,0 +1,44 @@
+name: Alerts
+
+# Fire every alert once, on purpose, on the kind cluster (spec §9, §10.5). It takes about nine
+# minutes of waiting for the alerts' own "for" times, so it isn't part of every CI run: it runs
+# when something that produces, reads or fires the alerts changes, once a week in case something
+# else drifted, and on demand. The rules' logic is tested on every PR by promtool (CI).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays
+  pull_request:
+    paths:
+      - .github/workflows/alerts.yml
+      - deploy/**
+      - scripts/k8s/**
+      - tests/prometheus/**
+      - src/coverage_check/cli.py
+      - src/coverage_check/metrics.py
+      - src/coverage_check/mock_payer/**
+      - Dockerfile
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alerts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  alerts:
+    name: Fire every alert once
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: uv sync --locked
+      - run: make up OVERLAY=ci
+      # It breaks things on purpose, the invariants included.
+      - run: make alerts
+      - if: failure()
+        run: make debug
+      - if: always()
+        run: make down

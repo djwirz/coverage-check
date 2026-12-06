@@ -179,7 +179,7 @@ Who counts what, and where traces are kept: ADR 0013. What each alert means: [ru
   - Check the FHIR results validate.
   - Run the invariant report.
   - Check that Prometheus scraped it, every dashboard query has data, and Jaeger holds a retried check's trace.
-  - Fire every alert once, on purpose.
+  - Alerts are fired for real in their own workflow (below).
 - **Chaos (local by hand; a short version in CI):**
   - Delete worker pods mid-batch.
   - Scale workers up and down.
@@ -188,6 +188,7 @@ Who counts what, and where traces are kept: ADR 0013. What each alert means: [ru
   - Try to evict both API pods.
   - The invariant report must pass, and the run must show the disruption really happened.
 - **Full chaos run** (3,000 checks, three times): its own workflow, on demand and when the cluster files change.
+- **Alerts firing:** every alert fired once, on purpose, on kind. It waits for the alerts' own durations, about nine minutes, so it is its own workflow (`alerts.yml`): on demand, weekly, and on PRs that touch what produces, reads or fires the alerts. The rules' logic is tested on every PR with promtool. (Changed in December 2026: it first ran inside the kind job on every PR, which made CI about fifteen minutes.)
 - **CI on every PR:** ruff, mypy, unit, integration, contract, alert-rule tests, official FHIR validation, image builds, kind end to end with the short chaos run, and gitleaks.
 
 ### Local development
@@ -197,7 +198,7 @@ Who counts what, and where traces are kept: ADR 0013. What each alert means: [ru
 1. **One command:** `make up` on a clean machine with Docker and make brings up the whole system and seeds it, fetching pinned kind and kubectl itself (ADR 0011). It needs several gigabytes of free disk. `make down` removes it.
 2. **Correct under chaos:** a chaos run on a batch of a few thousand checks passes the invariant report. It's in the README with the numbers in words.
 3. **Throughput:** the batch finishes in about the time the payer's limit allows, with the measured figure and spread in the README.
-4. **Tests and CI:** every automated category in §9 runs on each PR, including the kind end-to-end run.
+4. **Tests and CI:** every automated category in §9 runs on each PR, including the kind end-to-end run. The two slow ones, the full chaos run and firing the alerts, run when what they exercise changes, and on demand.
 5. **Observed:** the dashboard, a trace screenshot of one check with a retry, and alerts that have each been fired once on purpose, with `docs/runbook.md` covering each.
 6. **Deployed:** per ADR 0014. A demo window on EKS, run by hand from `main` with the budget alarm already there, which destroys what it created. Between windows, CI's kind cluster is where the system runs.
 7. **Record:** ADRs for every expensive decision, and each PR says how AI was used and what it got wrong.
