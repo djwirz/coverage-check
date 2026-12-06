@@ -435,7 +435,10 @@ def test_many_claimers_stay_under_the_rate(
         for r in rows.execute("SELECT started_at FROM attempts").fetchall()
     ]
     assert report.peak_per_second(granted) <= 21  # burst + rate
-    assert len(granted) >= 35  # and it does hand them out: about 50 in 2.5 s
+    # And it does hand them out: about 50 in 2.5 s on a quiet machine. A shared CI runner once
+    # managed 23, so this only has to show the bucket keeps refilling for all the claimers: a
+    # limiter that stopped granting after the first would leave one or two.
+    assert len(granted) >= 15
 
 
 def test_the_report_fails_when_the_limit_was_broken(database_url: str, payer_db: Path) -> None:
